@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>備品・アメニティ検索</title>
+    <style>
+        * { box-sizing: border-box; font-family: 'Helvetica Neue', Arial, sans-serif; }
+        body { background-color: #f4f6f9; margin: 0; padding: 15px; color: #333; }
+        .container { max-width: 600px; margin: 0 auto; }
+        h1 { text-align: center; font-size: 1.4rem; color: #1f497d; margin-bottom: 15px; }
+        .search-box { width: 100%; padding: 12px 15px; font-size: 16px; border: 2px solid #bdd7ee; border-radius: 8px; margin-bottom: 15px; outline: none; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .search-box:focus { border-color: #1f497d; }
+        .item-card { background: white; padding: 12px 15px; border-radius: 8px; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.02); border-left: 5px solid #1f497d; display: flex; flex-direction: column; }
+        .item-card.rental { border-left-color: #fabf8f; }
+        .row-main { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+        .name-ja { font-weight: bold; font-size: 1.05rem; }
+        .name-en { font-size: 0.85rem; color: #777; font-style: italic; margin-bottom: 6px; }
+        .loc-ja { font-weight: bold; color: #d9534f; font-size: 1rem; text-align: right; }
+        .loc-en { font-size: 0.8rem; color: #666; text-align: right; }
+        .badge { align-self: flex-start; font-size: 0.7rem; padding: 2px 6px; border-radius: 4px; background: #e9ecef; color: #495057; font-weight: bold; margin-bottom: 5px; }
+        .note { font-size: 0.8rem; color: #666; background: #fff3cd; border: 1px solid #ffeeba; padding: 6px 10px; border-radius: 4px; margin-top: 5px; line-height: 1.3; }
+        .count { text-align: right; font-size: 0.8rem; color: #888; margin-bottom: 5px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>備品・アメニティ検索</h1>
+    <input type="text" id="search" class="search-box" placeholder="品名や場所を検索 (例: 枕, water, 5F)..." oninput="filterItems()">
+    <div id="count" class="count"></div>
+    <div id="list"></div>
+</div>
+
+<script>
+// スプレッドシートを元にした最新のデータ
+const items = [
+    {ja:"HUMI", en:"Humidifier (加湿器)", lja:"各階", len:"Each Floor", t:"貸出備品", note:""},
+    {ja:"CRIB", en:"Baby crib (ベビーベッド)", lja:"各階", len:"Each Floor", t:"貸出備品", note:""},
+    {ja:"TDIA（無ければ3F SEA）", en:"TDIA (If none, check 3F SEA)", lja:"各階", len:"Each Floor", t:"貸出備品", note:""},
+    {ja:"ランドリー伝票(約一束)", en:"Laundry slips (approx. 1 bundle)", lja:"ユニフォームルーム", len:"Uniform Storage", t:"補充備品", note:""},
+    {ja:"ヘアアイロン", en:"Hair iron / Straightener", lja:"ユニフォームルーム", len:"Uniform Storage", t:"貸出備品", note:""},
+    {ja:"くるくるドライヤー", en:"Curling hair dryer", lja:"ユニフォームルーム", len:"Uniform Storage", t:"貸出備品", note:""},
+    {ja:"靴乾燥機", en:"Shoe dryer", lja:"ユニフォームルーム", len:"Uniform Storage", t:"貸出備品", note:""},
+    {ja:"男性用基礎化粧品", en:"Men's skincare items", lja:"ユニフォームルーム", len:"Uniform Storage", t:"貸出備品", note:""},
+    {ja:"バスソルト", en:"Bath salts", lja:"ユニフォームルーム", len:"Uniform Storage", t:"貸出備品", note:""},
+    {ja:"ベビーシャンプー（体兼用）", en:"Baby shampoo (Body & Hair)", lja:"ユニフォームルーム", len:"Uniform Storage", t:"貸出備品", note:""},
+    {ja:"ナプキン", en:"Sanitary napkins", lja:"ユニフォームルーム", len:"Uniform Storage", t:"貸出備品", note:""},
+    {ja:"マウスウォッシュ", en:"Mouthwash", lja:"ユニフォームルーム", len:"Uniform Storage", t:"貸出備品", note:""},
+    {ja:"アイマスク・耳栓セット", en:"Eye mask & Earplugs set", lja:"ユニフォームルーム", len:"Uniform Storage", t:"貸出備品", note:""},
+    {ja:"DVDセット", en:"DVD player set", lja:"ユニフォームルーム", len:"Uniform Storage", t:"貸出備品", note:""},
+    {ja:"HDMI", en:"HDMI cable", lja:"ユニフォームルーム", len:"Uniform Storage", t:"貸出備品", note:""},
+    {ja:"哺乳瓶消毒", en:"Baby bottle sterilizer", lja:"ユニフォームルーム", len:"Uniform Storage", t:"貸出備品", note:""},
+    {ja:"ファブリーズ", en:"Febreze (Fabric refresher)", lja:"ユニフォームルーム", len:"Uniform Storage", t:"貸出備品", note:""},
+    {ja:"子パジャマ", en:"Children's pajamas", lja:"ユニフォームルーム", len:"Uniform Storage", t:"貸出備品", note:""},
+    {ja:"体重計", en:"Weight scale", lja:"ユニフォームルーム", len:"Uniform Storage", t:"貸出備品", note:""},
+    {ja:"延長コード", en:"Extension cord", lja:"ユニフォームルーム", len:"Uniform Storage", t:"貸出備品", note:""},
+    {ja:"ソーイングセット", en:"Sewing kit", lja:"ユニフォームルーム", len:"Uniform Storage", t:"貸出備品", note:""},
+    {ja:"ご案内カード", en:"Information cards", lja:"オフィス棚", len:"Office Shelf", t:"補充備品", note:""},
+    {ja:"コンサーブカード", en:"Conserve cards", lja:"オフィス棚", len:"Office Shelf", t:"補充備品", note:""},
+    {ja:"充電器", en:"Phone/Device charger", lja:"オフィス", len:"Office", t:"貸出備品", note:""},
+    {ja:"ヘアハードムース", en:"Hair styling mousse (Hard)", lja:"オフィス", len:"Office", t:"貸出備品", note:""},
+    {ja:"栓抜き・ワインオープナー", en:"Bottle opener / Wine opener", lja:"オフィス", len:"Office", t:"貸出備品", note:""},
+    {ja:"バンドエイド", en:"Band-Aids (Adhesive bandages)", lja:"オフィス", len:"Office", t:"貸出備品", note:""},
+    {ja:"デスクランプ", en:"Desk lamp", lja:"オフィス", len:"Office", t:"貸出備品", note:""},
+    {ja:"ハサミ", en:"Scissors", lja:"オフィス", len:"Office", t:"貸出備品", note:""},
+    {ja:"花瓶", en:"Flower vase", lja:"オフィス", len:"Office", t:"貸出備品", note:""},
+    {ja:"変換プラグ", en:"Travel Adapter / Plug adapter", lja:"オフィス", len:"Office", t:"貸出備品", note:"常にあるとは限らないので注意。プラグの形が国によって異なるので、要確認。"},
+    {ja:"ワイングラス", en:"Wine glasses", lja:"FB", len:"F&B Department", t:"貸出備品", note:""},
+    {ja:"お皿等", en:"Plates / Dishes", lja:"FB", len:"F&B Department", t:"貸出備品", note:""},
+    {ja:"ズボンプレッサー", en:"Trouser press", lja:"8F PARKING", len:"8F PARKING", t:"貸出備品", note:""},
+    {ja:"サーキュレーター", en:"Air circulator", lja:"8F PARKING", len:"8F PARKING", t:"貸出備品", note:""},
+    {ja:"ハンガー", en:"Clothes hangers", lja:"8F PARKING", len:"8F PARKING", t:"貸出備品", note:""},
+    {ja:"水", en:"Water", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"ブラウンシュガー", en:"Brown sugar", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"ホワイトシュガー", en:"White sugar", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"緑茶", en:"Green tea", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"紅茶", en:"Black tea", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"カフェクリーム", en:"Coffee creamer", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"パルスィート", en:"Pal Sweet (Sweetener)", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"インスタントコーヒー", en:"Instant coffee", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"ネスプレッソ", en:"Nespresso pods", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"ペーパーナプキン", en:"Paper napkins", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"シュークロス", en:"Shoe shine cloth", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"メイドカード(一束)", en:"Maid cards (1 bundle)", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"ランドリーバッグ(一袋)", en:"Laundry bag (1 bag)", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"歯ブラシ（黒）", en:"Toothbrush (Black)", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"歯ブラシ（黄）", en:"Toothbrush (Yellow)", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"シャワーキャップ", en:"Shower cap", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"コットン", en:"Cotton pads", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"レザー", en:"Razor", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"シェービングジェル", en:"Shaving gel", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"ヘアブラシ", en:"Hairbrush", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"綿棒", en:"Cotton swabs", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"コーヒー（NOTインスタント）", en:"Regular coffee (Not instant)", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"サニタリー袋", en:"Sanitary bag", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"白コースター", en:"White coasters", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"HYATTコースター", en:"Hyatt coasters", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"ボールペン", en:"Ballpoint pen", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"ボディタオル(B)", en:"Body towel (B)", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"45L.20Lゴミ袋(B)", en:"Garbage bags 45L/20L (B)", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"メモ", en:"Notepad", lja:"7F SEA", len:"7F SEA", t:"補充備品", note:""},
+    {ja:"ボディウォッシュ", en:"Body wash", lja:"7F PARKING", len:"7F PARKING", t:"補充備品", note:""},
+    {ja:"コンディショナー", en:"Hair conditioner", lja:"7F PARKING", len:"7F PARKING", t:"補充備品", note:""},
+    {ja:"シャンプー", en:"Shampoo", lja:"7F PARKING", len:"7F PARKING", t:"補充備品", note:""},
+    {ja:"フェイスソープ(B)", en:"Face soap (B)", lja:"7F PARKING", len:"7F PARKING", t:"補充備品", note:""},
+    {ja:"ボディローション(B)", en:"Body lotion (B)", lja:"7F PARKING", len:"7F PARKING", t:"補充備品", note:""},
+    {ja:"パーフェクトワン(B)", en:"Perfect One (All-in-one gel) (B)", lja:"7F PARKING", len:"7F PARKING", t:"補充備品", note:""},
+    {ja:"スリッパ(B)", en:"Slippers (B)", lja:"6F PARKING", len:"6F PARKING", t:"補充備品", note:""},
+    {ja:"ブランケット", en:"Blanket", lja:"5F SEA", len:"5F SEA", t:"貸出備品", note:""},
+    {ja:"そば枕・低反発枕", en:"Buckwheat / Memory foam pillow", lja:"5F SEA", len:"5F SEA", t:"貸出備品", note:""},
+    {ja:"ティッシュ(B)", en:"Tissues (B)", lja:"5F PARKING", len:"5F PARKING", t:"補充備品", note:""},
+    {ja:"トイレットペーパー(B)", en:"Toilet paper (B)", lja:"5F PARKING", len:"5F PARKING", t:"補充備品", note:""},
+    {ja:"子供踏み台", en:"Kids step stool", lja:"3F SEA", len:"3F SEA", t:"貸出備品", note:""},
+    {ja:"補助便座", en:"Toilet training seat", lja:"3F SEA", len:"3F SEA", t:"貸出備品", note:""},
+    {ja:"ベビーバス", en:"Baby bathtub", lja:"3F SEA", len:"3F SEA", t:"貸出備品", note:""},
+    {ja:"滑り止めマット", en:"Anti-slip mat", lja:"3F SEA", len:"3F SEA", t:"貸出備品", note:""},
+    {ja:"バスルーム用介助椅子", en:"Shower chair for accessible use", lja:"3F SEA", len:"3F SEA", t:"貸出備品", note:""},
+    {ja:"キッズアメニティ(B)", en:"Kids amenities (B)", lja:"3F PARKING", len:"3F PARKING", t:"補充備品", note:""},
+    {ja:"ペプシ(B)", en:"Pepsi (B)", lja:"3F PARKING", len:"3F PARKING", t:"補充備品", note:""},
+    {ja:"ノンフェザー類", en:"Non-feather bedding items", lja:"3F PARKING", len:"3F PARKING", t:"貸出備品", note:""},
+    {ja:"伊右衛門(B)", en:"Iyemon Green Tea (B)", lja:"#230", len:"Room 230", t:"補充備品", note:""},
+    {ja:"ウーロン茶(B)", en:"Oolong tea (B)", lja:"#230", len:"Room 230", t:"補充備品", note:""}
+];
+
+function renderList(filteredItems) {
+    const listDiv = document.getElementById('list');
+    const countDiv = document.getElementById('count');
+    listDiv.innerHTML = '';
+    countDiv.innerText = `該当: ${filteredItems.length} 件`;
+    
+    filteredItems.forEach(item => {
+        const card = document.createElement('div');
+        card.className = `item-card ${item.t === '貸出備品' ? 'rental' : ''}`;
+        
+        let noteHtml = item.note ? `<div class="note">⚠️ ${item.note}</div>` : '';
+        
+        card.innerHTML = `
+            <div class="row-main">
+                <div class="name-ja">${item.ja}</div>
+                <div class="loc-ja">${item.lja}</div>
+            </div>
+            <div class="row-main">
+                <div class="name-en">${item.en}</div>
+                <div class="loc-en">${item.len}</div>
+            </div>
+            <span class="badge">${item.t}</span>
+            ${noteHtml}
+        `;
+        listDiv.appendChild(card);
+    });
+}
+
+function filterItems() {
+    const query = document.getElementById('search').value.toLowerCase().trim();
+    if (!query) {
+        renderList(items);
+        return;
+    }
+    
+    const filtered = items.filter(item => {
+        return item.ja.toLowerCase().includes(query) || 
+               item.en.toLowerCase().includes(query) || 
+               item.lja.toLowerCase().includes(query) || 
+               item.len.toLowerCase().includes(query) ||
+               item.t.toLowerCase().includes(query) ||
+               item.note.toLowerCase().includes(query);
+    });
+    renderList(filtered);
+}
+
+// 初期表示
+renderList(items);
+</script>
+</body>
+</html>
